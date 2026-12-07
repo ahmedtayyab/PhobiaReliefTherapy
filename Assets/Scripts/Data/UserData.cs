@@ -23,7 +23,18 @@ namespace PhobiaReliefTherapy.Data
 
         public static bool IsAdmin { get; set; } = false;
         public static bool AuthenticatedViaCloud { get; set; } = false;
+        /// <summary>
+        /// Therapist Mode (admin only): the therapist picks the phobia and stage by hand,
+        /// the AI never picks or changes the stage, and panic is logged but does not end the session.
+        /// </summary>
         public static bool AllowManualStageSelection { get; set; } = false;
+        public static bool IsTherapistMode => AllowManualStageSelection;
+
+        /// <summary>Set when panic ended an exposure so the baseline screen can explain why the user is back.</summary>
+        public static bool ReturnedToBaselineAfterPanic { get; set; } = false;
+
+        /// <summary>Therapist Mode: reopen the stage picker for SelectedPhobia when the selection scene loads.</summary>
+        public static bool ReopenStagePicker { get; set; } = false;
         public static bool SessionWasAborted { get; set; } = false;
         public static string AiStageRecommendation { get; set; } = "";
 

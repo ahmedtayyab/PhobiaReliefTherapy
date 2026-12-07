@@ -23,20 +23,24 @@ namespace PhobiaReliefTherapy.Therapy
             else
                 aiStage = 1;
 
-            int requested = PhobiaCatalog.StageFromDifficulty(UserData.SelectedDifficulty);
-            int finalStage = aiStage;
-            if (UserData.AllowManualStageSelection)
-                finalStage = Mathf.Min(aiStage, Mathf.Max(1, requested));
-
-            UserData.CurrentStage = finalStage;
-            UserData.SelectedDifficulty = PhobiaCatalog.DifficultyFromStage(finalStage);
-
-            string safetyNote = UserData.AllowManualStageSelection && finalStage < requested
-                ? " Baseline vitals were higher than the requested level, so AI reduced intensity."
-                : " Chosen from baseline heart rate and head movement.";
-
-            UserData.AiStageRecommendation =
-                $"AI selected Stage {finalStage} ({PhobiaCatalog.ToDifficultyLabel(UserData.SelectedDifficulty)})." + safetyNote;
+            if (UserData.IsTherapistMode)
+            {
+                // Therapist Mode: keep exactly the stage the therapist picked; baseline is only
+                // recorded so the live stress graph has a reference heart rate.
+                int chosen = Mathf.Clamp(PhobiaCatalog.StageFromDifficulty(UserData.SelectedDifficulty), 1, 3);
+                UserData.CurrentStage = chosen;
+                UserData.SelectedDifficulty = PhobiaCatalog.DifficultyFromStage(chosen);
+                UserData.AiStageRecommendation =
+                    $"Therapist Mode: Stage {chosen} ({PhobiaCatalog.ToDifficultyLabel(UserData.SelectedDifficulty)}), chosen manually. " +
+                    $"AI would have suggested Stage {aiStage}.";
+            }
+            else
+            {
+                UserData.CurrentStage = aiStage;
+                UserData.SelectedDifficulty = PhobiaCatalog.DifficultyFromStage(aiStage);
+                UserData.AiStageRecommendation =
+                    $"AI selected Stage {aiStage} ({PhobiaCatalog.ToDifficultyLabel(UserData.SelectedDifficulty)}). Chosen from baseline heart rate and head movement.";
+            }
 
             Debug.Log($"ExposureStageAdvisor: Stage {UserData.CurrentStage} ({UserData.SelectedDifficulty}) - {UserData.AiStageRecommendation}");
         }

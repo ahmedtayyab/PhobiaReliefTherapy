@@ -456,7 +456,10 @@ namespace PhobiaReliefTherapy.Data
                 else
                 {
                     string errorText = FirstNonEmpty(ParseSupabaseError(responseBody), request.error);
-                    Debug.LogError($"LoginUser failed: {errorText}; response: {responseBody}; code: {request.responseCode}");
+                    if (request.responseCode == 400)
+                        Debug.LogWarning($"LoginUser rejected by Supabase ({errorText}). Local accounts can still sign in.");
+                    else
+                        Debug.LogError($"LoginUser failed: {errorText}; response: {responseBody}; code: {request.responseCode}");
                     callback(null, errorText);
                 }
             }

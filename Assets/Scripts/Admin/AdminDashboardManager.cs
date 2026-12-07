@@ -112,20 +112,35 @@ namespace PhobiaReliefTherapy.Admin
 
             var session = ClinicalUIFactory.CreateButton("StartPrtButton", card, "Start PRT session");
             ClinicalUIFactory.Anchor(session.GetComponent<RectTransform>(), new Vector2(0.18f, 0.38f), new Vector2(0.48f, 0.38f), new Vector2(0, 64));
-            session.onClick.AddListener(() => SceneLoader.Instance.LoadScene("DashboardScene"));
+            session.onClick.AddListener(() =>
+            {
+                UserData.AllowManualStageSelection = false;
+                SceneLoader.Instance.LoadScene("DashboardScene");
+            });
 
             var audit = ClinicalUIFactory.CreateButton("AuditLogButton", card, "Audit log", false);
             ClinicalUIFactory.Anchor(audit.GetComponent<RectTransform>(), new Vector2(0.52f, 0.38f), new Vector2(0.82f, 0.38f), new Vector2(0, 64));
             audit.onClick.AddListener(() => StartCoroutine(ShowAuditLogRoutine()));
 
+            // Therapist Mode: manual phobia + stage choice, no AI stage selection or automatic panic return.
+            var therapist = ClinicalUIFactory.CreateButton("TherapistModeButton", card, "Therapist Mode (manual stages)", false);
+            ClinicalUIFactory.Anchor(therapist.GetComponent<RectTransform>(), new Vector2(0.18f, 0.22f), new Vector2(0.82f, 0.22f), new Vector2(0, 64));
+            therapist.onClick.AddListener(() =>
+            {
+                UserData.AllowManualStageSelection = true;
+                UserData.ResetSessionState();
+                SceneLoader.Instance.LoadScene("PhobiaSelectionScene");
+            });
+
             var logout = ClinicalUIFactory.CreateButton("AdminLogout", card, "Log out", false);
-            ClinicalUIFactory.Anchor(logout.GetComponent<RectTransform>(), new Vector2(0.30f, 0.16f), new Vector2(0.70f, 0.16f), new Vector2(0, 54));
+            ClinicalUIFactory.Anchor(logout.GetComponent<RectTransform>(), new Vector2(0.30f, 0.08f), new Vector2(0.70f, 0.08f), new Vector2(0, 54));
             logout.onClick.AddListener(() =>
             {
                 UserData.UserId = "";
                 UserData.Username = "Guest";
                 UserData.Email = "";
             UserData.IsAdmin = false;
+            UserData.AllowManualStageSelection = false;
             UserData.AuthenticatedViaCloud = false;
             PlayerPrefs.DeleteKey("auth_token");
             SceneLoader.Instance.LoadScene("LoginScene");
@@ -169,7 +184,7 @@ namespace PhobiaReliefTherapy.Admin
                 moveColor, 0f, 80f, true, null, out moveValue);
 
             var scroll = ClinicalUIFactory.CreateScrollText("AnalyticsScroll", card, out analyticsBody);
-            ClinicalUIFactory.Anchor(scroll.GetComponent<RectTransform>(), new Vector2(0.10f, 0.16f), new Vector2(0.90f, 0.46f));
+            ClinicalUIFactory.Anchor(scroll.GetComponent<RectTransform>(), new Vector2(0.08f, 0.18f), new Vector2(0.92f, 0.46f));
             analyticsBody.text = "Loading anonymized session analytics...";
             AddBackHome(card);
 

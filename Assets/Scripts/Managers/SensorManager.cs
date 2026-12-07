@@ -34,6 +34,35 @@ namespace PhobiaReliefTherapy.Managers
         public bool IsProviderReady => activeProvider != null;
         public bool UseMockSensor { get; private set; } = true;
         public bool LiveRequested { get; private set; } = true;
+
+        private const string DesktopSimPrefKey = "prt_editor_desktop_simulation";
+
+        /// <summary>
+        /// Unity Editor only: run on simulated heart rate (no Polar H10 needed) and show the BPM
+        /// controls. Defaults to OFF (real VR + Polar path); turn on from the Editor vitals panel. Always false in built apps (Quest / Windows),
+        /// so VR + real sensor behaviour is untouched there.
+        /// </summary>
+        public bool DesktopSimulation
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return PlayerPrefs.GetInt(DesktopSimPrefKey, 0) == 1;
+#else
+                return false;
+#endif
+            }
+        }
+
+        public void SetDesktopSimulation(bool enabled)
+        {
+#if UNITY_EDITOR
+            PlayerPrefs.SetInt(DesktopSimPrefKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            LiveRequested = !enabled;
+            StartInitialize(null, tryLive: !enabled);
+#endif
+        }
         public int CurrentHeartRate
         {
             get
@@ -84,6 +113,9 @@ namespace PhobiaReliefTherapy.Managers
 
         public void ReconnectLiveSensor()
         {
+#if UNITY_EDITOR
+            PlayerPrefs.SetInt(DesktopSimPrefKey, 0);
+#endif
             LiveRequested = true;
             StartInitialize(null, tryLive: true);
         }
@@ -107,11 +139,11 @@ namespace PhobiaReliefTherapy.Managers
             UseMockSensor = true;
             isInitialized = false;
 
-            bool useMockFirst = forceMockSensor || SessionTiming.LaptopPlaytest;
+            bool useMockFirst = forceMockSensor || SessionTiming.LaptopPlaytest || DesktopSimulation;
             if (useMockFirst)
             {
                 ActivateMockProvider(Application.isEditor
-                    ? "Editor testing: mock vitals active. Inject BPM from the Polar panel or keys (+ - P C)."
+                    ? "Desktop simulation: no Polar needed. Set BPM from this panel or keys (+ - P C)."
                     : "Mock sensor forced in Inspector.");
                 isInitialized = true;
                 onComplete?.Invoke();

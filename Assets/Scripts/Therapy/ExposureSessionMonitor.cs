@@ -20,7 +20,10 @@ namespace PhobiaReliefTherapy.Therapy
         private bool safetyTriggered;
         private System.Action<PanicDetectionService.PanicEvaluation> onSafetyTriggered;
 
+        private float consecutivePanicSeconds;
+
         private const float SafetyGraceSeconds = 20f;
+        private const float PanicConfirmSeconds = 2f;
 
         private void Awake()
         {
@@ -49,6 +52,7 @@ namespace PhobiaReliefTherapy.Therapy
             SessionMetrics.SessionStartTime = Time.time;
             elapsedSeconds = 0f;
             consecutiveStressSeconds = 0f;
+            consecutivePanicSeconds = 0f;
 
             SensorManager.EnsureInstanceExists();
             HeadMovementTracker.EnsureInstanceExists();
@@ -126,7 +130,16 @@ namespace PhobiaReliefTherapy.Therapy
                 SessionMetrics.RecordPanicEvent(PanicDetectionService.ToRecord(evaluation));
             }
 
-            if (evaluation.TriggerSafetyMechanism &&
+            // Any panic (score >= 10, "Panic Detected" or "Severe Panic") ends the exposure and
+            // returns the user to baseline. Two seconds in a row are required so one noisy
+            // sensor reading cannot end a session. Therapist Mode only logs panic.
+            if (evaluation.PanicScore >= 10f)
+                consecutivePanicSeconds += 1f;
+            else
+                consecutivePanicSeconds = 0f;
+
+            if (!UserData.IsTherapistMode &&
+                consecutivePanicSeconds >= PanicConfirmSeconds &&
                 !safetyTriggered &&
                 Time.time - monitoringStartedAt >= SafetyGraceSeconds)
             {
@@ -134,7 +147,7 @@ namespace PhobiaReliefTherapy.Therapy
                 SessionMetrics.SafetyTriggerCount++;
                 SessionMetrics.SessionActive = false;
                 if (AdaptiveExposureController.Instance != null)
-                    AdaptiveExposureController.Instance.HandleSeverePanic(evaluation);
+                    AdaptiveExposureController.Instance.HandlePanic(evaluation);
                 else
                     onSafetyTriggered?.Invoke(evaluation);
             }

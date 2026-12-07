@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.XR;
+using UnityEngine.XR.Management;
 using UnityEngine.SceneManagement;
 
 namespace PhobiaReliefTherapy.Managers
@@ -42,14 +43,23 @@ namespace PhobiaReliefTherapy.Managers
 
         private void DetectVRAvailability()
         {
-            IsVRAvailable = false;
-            UseMockVR = true;
-            CurrentPlatform = VRPlatform.Mock;
-            Debug.Log("VRManager: VR is currently mocked for development.");
+            bool headset = VrAvailability.IsHeadsetPresent();
+            if (!headset && XRGeneralSettings.Instance != null &&
+                XRGeneralSettings.Instance.Manager != null &&
+                XRGeneralSettings.Instance.Manager.activeLoader != null &&
+                XRSettings.isDeviceActive)
+            {
+                headset = true;
+            }
+
+            IsVRAvailable = headset;
+            UseMockVR = !headset;
+            CurrentPlatform = headset ? VRPlatform.OculusQuest : VRPlatform.Mock;
         }
 
         public void InitializeVR()
         {
+            DetectVRAvailability();
             if (IsVRSessionActive)
                 return;
 
@@ -214,7 +224,7 @@ namespace PhobiaReliefTherapy.Managers
                 hasSnappedRight = false;
             }
 
-            if (Application.isEditor)
+            if (Application.isEditor && !VrAvailability.IsHeadsetPresent())
             {
                 ApplyEditorFallback();
             }
@@ -222,18 +232,26 @@ namespace PhobiaReliefTherapy.Managers
 
         private Vector2 GetMoveInput()
         {
-            if (Application.isEditor)
+            Vector2 stick = GetXRStick(XRNode.LeftHand);
+            if (stick.sqrMagnitude > 0.01f)
+                return stick;
+
+            if (Application.isEditor && !VrAvailability.IsHeadsetPresent())
                 return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
 
-            return GetXRStick(XRNode.LeftHand);
+            return stick;
         }
 
         private float GetTurnInput()
         {
-            if (Application.isEditor)
+            float stick = GetXRStick(XRNode.RightHand).x;
+            if (Mathf.Abs(stick) > 0.01f)
+                return stick;
+
+            if (Application.isEditor && !VrAvailability.IsHeadsetPresent())
                 return Input.GetAxisRaw("Mouse X");
 
-            return GetXRStick(XRNode.RightHand).x;
+            return stick;
         }
 
         private Vector2 GetXRStick(XRNode node)

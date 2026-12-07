@@ -41,7 +41,7 @@ namespace PhobiaReliefTherapy.Therapy
                 infoText.text =
                     $"Selected phobia: {UserData.SelectedPhobia}\n" +
                     $"Baseline HR: {UserData.BaselineHeartRate} BPM\n" +
-                    $"AI exposure stage: {UserData.CurrentStage}";
+                    (UserData.IsTherapistMode ? "Therapist-chosen stage: " : "AI exposure stage: ") + UserData.CurrentStage;
             }
 
             EnsureRecommendationText();

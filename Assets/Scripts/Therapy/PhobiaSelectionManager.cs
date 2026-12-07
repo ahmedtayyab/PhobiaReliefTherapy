@@ -37,9 +37,18 @@ namespace PhobiaReliefTherapy.Therapy
             WirePhobiaButton(crowdPhobiaButton, "Crowd");
 
             if (instructionText != null)
-                instructionText.text = "Choose a phobia track. AI will set the starting stage from baseline heart rate and head movement.";
+                instructionText.text = UserData.IsTherapistMode
+                    ? "Therapist Mode: choose a phobia, then choose the stage yourself."
+                    : "Choose a phobia track. AI will set the starting stage from baseline heart rate and head movement.";
 
             UpdateSelectedPhobiaText();
+
+            // Therapist Mode "Back to stage selection" from the baseline screen reopens the stage picker.
+            if (UserData.IsTherapistMode && UserData.ReopenStagePicker && UserData.SelectedPhobia != "None")
+            {
+                UserData.ReopenStagePicker = false;
+                ShowPhobiaDetail(UserData.SelectedPhobia);
+            }
         }
 
         private void WirePhobiaButton(Button button, string phobia)
@@ -92,9 +101,11 @@ namespace PhobiaReliefTherapy.Therapy
             crowdPhobiaButton = ClinicalUIFactory.CreateButton("CrowdButton", card.transform, "Crowd Phobia");
             ClinicalUIFactory.Anchor(crowdPhobiaButton.GetComponent<RectTransform>(), new Vector2(0.18f, 0.30f), new Vector2(0.82f, 0.30f), new Vector2(0, 58));
 
-            var back = ClinicalUIFactory.CreateButton("BackDashButton", card.transform, "Back to dashboard", false);
+            var back = ClinicalUIFactory.CreateButton("BackDashButton", card.transform,
+                UserData.IsTherapistMode ? "Back to admin hub" : "Back to dashboard", false);
             ClinicalUIFactory.Anchor(back.GetComponent<RectTransform>(), new Vector2(0.32f, 0.12f), new Vector2(0.68f, 0.12f), new Vector2(0, 48));
-            back.onClick.AddListener(() => SceneLoader.Instance.LoadScene("DashboardScene"));
+            back.onClick.AddListener(() =>
+                SceneLoader.Instance.LoadScene(UserData.IsTherapistMode ? "AdminScene" : "DashboardScene"));
             browseRoot = card;
         }
 
@@ -117,21 +128,24 @@ namespace PhobiaReliefTherapy.Therapy
             ClinicalUIFactory.Anchor(title.rectTransform, new Vector2(0.08f, 0.86f), new Vector2(0.92f, 0.96f));
 
             var body = ClinicalUIFactory.CreateText("DetailBody", card.transform,
-                PhobiaCatalog.RecommendedStart(phobiaType) + "\n\n" +
+                (UserData.IsTherapistMode
+                    ? PhobiaCatalog.Description(PhobiaCatalog.Normalize(phobiaType)) +
+                      "\n\nTherapist Mode: choose the stage to start. You can switch stage or phobia during the session."
+                    : PhobiaCatalog.RecommendedStart(phobiaType)) + "\n\n" +
                 PhobiaCatalog.PreSessionInstructions(),
                 18, TextAlignmentOptions.TopLeft);
             ClinicalUIFactory.Anchor(body.rectTransform, new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.84f));
 
-            var beginner = ClinicalUIFactory.CreateButton("BeginnerBtn", card.transform, "Beginner");
-            ClinicalUIFactory.Anchor(beginner.GetComponent<RectTransform>(), new Vector2(0.18f, 0.28f), new Vector2(0.37f, 0.28f), new Vector2(0, 52));
+            var beginner = ClinicalUIFactory.CreateButton("BeginnerBtn", card.transform, "Stage 1\nBeginner");
+            ClinicalUIFactory.Anchor(beginner.GetComponent<RectTransform>(), new Vector2(0.18f, 0.27f), new Vector2(0.37f, 0.27f), new Vector2(0, 76));
             beginner.onClick.AddListener(() => ConfirmSelection("Low"));
 
-            var intermediate = ClinicalUIFactory.CreateButton("IntermediateBtn", card.transform, "Intermediate", false);
-            ClinicalUIFactory.Anchor(intermediate.GetComponent<RectTransform>(), new Vector2(0.405f, 0.28f), new Vector2(0.595f, 0.28f), new Vector2(0, 52));
+            var intermediate = ClinicalUIFactory.CreateButton("IntermediateBtn", card.transform, "Stage 2\nIntermediate", false);
+            ClinicalUIFactory.Anchor(intermediate.GetComponent<RectTransform>(), new Vector2(0.405f, 0.27f), new Vector2(0.595f, 0.27f), new Vector2(0, 76));
             intermediate.onClick.AddListener(() => ConfirmSelection("Medium"));
 
-            var advanced = ClinicalUIFactory.CreateButton("AdvancedBtn", card.transform, "Advanced", false);
-            ClinicalUIFactory.Anchor(advanced.GetComponent<RectTransform>(), new Vector2(0.63f, 0.28f), new Vector2(0.82f, 0.28f), new Vector2(0, 52));
+            var advanced = ClinicalUIFactory.CreateButton("AdvancedBtn", card.transform, "Stage 3\nAdvanced", false);
+            ClinicalUIFactory.Anchor(advanced.GetComponent<RectTransform>(), new Vector2(0.63f, 0.27f), new Vector2(0.82f, 0.27f), new Vector2(0, 76));
             advanced.onClick.AddListener(() => ConfirmSelection("High"));
 
             bool showManualStage = UserData.AllowManualStageSelection;

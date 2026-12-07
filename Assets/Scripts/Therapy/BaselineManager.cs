@@ -67,7 +67,9 @@ namespace PhobiaReliefTherapy.Therapy
             if (resultText != null)
                 resultText.text = "";
             if (stageText != null)
-                stageText.text = "Baseline Measurement";
+                stageText.text = UserData.ReturnedToBaselineAfterPanic
+                    ? "Stress was high - re-measuring baseline"
+                    : "Baseline Measurement";
 
             SensorManager.EnsureInstanceExists();
             VRManager.EnsureInstanceExists();
@@ -657,6 +659,12 @@ namespace PhobiaReliefTherapy.Therapy
                 24, TextAlignmentOptions.Center, UIElementType.SubheadingText);
             ClinicalUIFactory.Anchor(hr.rectTransform, new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.82f));
 
+            if (UserData.ReturnedToBaselineAfterPanic)
+            {
+                stageLine = "Your last exposure was stopped because stress rose too high. Baseline has been re-measured.\n" + stageLine;
+                UserData.ReturnedToBaselineAfterPanic = false;
+            }
+
             var rec = ClinicalUIFactory.CreateText("BaselineResultsRec", card,
                 stageLine + "\n\nStay relaxed until you enter the Safe Room.\nDuring exposure, press A (right) or X (left) for Emergency.",
                 18, TextAlignmentOptions.Center);
@@ -666,6 +674,19 @@ namespace PhobiaReliefTherapy.Therapy
             ClinicalUIFactory.Anchor(continueButton.GetComponent<RectTransform>(), new Vector2(0.22f, 0.12f), new Vector2(0.78f, 0.12f), new Vector2(0f, 55f));
             continueButton.onClick.RemoveAllListeners();
             continueButton.onClick.AddListener(GoToSafeRoom);
+
+            if (UserData.IsTherapistMode)
+            {
+                // Side by side: [Back to stage selection] [Continue]
+                ClinicalUIFactory.Anchor(continueButton.GetComponent<RectTransform>(), new Vector2(0.52f, 0.12f), new Vector2(0.82f, 0.12f), new Vector2(0f, 55f));
+                var backToStages = ClinicalUIFactory.CreateButton("BackToStageSelection", card, "Back to stage selection", false);
+                ClinicalUIFactory.Anchor(backToStages.GetComponent<RectTransform>(), new Vector2(0.18f, 0.12f), new Vector2(0.48f, 0.12f), new Vector2(0f, 55f));
+                backToStages.onClick.AddListener(() =>
+                {
+                    UserData.ReopenStagePicker = true;
+                    SceneLoader.Instance.LoadScene("PhobiaSelectionScene");
+                });
+            }
         }
 
         private void GoToSafeRoom()

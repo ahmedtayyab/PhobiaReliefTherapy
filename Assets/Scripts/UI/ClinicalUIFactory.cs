@@ -215,7 +215,7 @@ namespace PhobiaReliefTherapy.UI
             viewportRect.anchorMin = Vector2.zero;
             viewportRect.anchorMax = Vector2.one;
             viewportRect.offsetMin = new Vector2(8f, 8f);
-            viewportRect.offsetMax = new Vector2(-68f, -8f);
+            viewportRect.offsetMax = new Vector2(-28f, -8f);
             var viewportImage = viewport.GetComponent<Image>();
             viewportImage.color = new Color(1f, 1f, 1f, 0.02f);
             viewportImage.raycastTarget = true;
@@ -246,7 +246,7 @@ namespace PhobiaReliefTherapy.UI
             barRect.anchorMin = new Vector2(1f, 0f);
             barRect.anchorMax = new Vector2(1f, 1f);
             barRect.pivot = new Vector2(1f, 0.5f);
-            barRect.sizeDelta = new Vector2(56f, -16f);
+            barRect.sizeDelta = new Vector2(14f, -16f);
             barRect.anchoredPosition = new Vector2(-8f, 0f);
             barGO.GetComponent<Image>().color = new Color(0.17f, 0.19f, 0.23f, 1f);
             barGO.GetComponent<Image>().raycastTarget = true;
@@ -266,7 +266,7 @@ namespace PhobiaReliefTherapy.UI
             bar.direction = Scrollbar.Direction.BottomToTop;
             bar.targetGraphic = handle.GetComponent<Image>();
             bar.interactable = true;
-            bar.size = 0.35f;
+            bar.size = 0.12f;
 
             var scroll = scrollGO.GetComponent<ScrollRect>();
             scroll.viewport = viewportRect;
@@ -293,7 +293,7 @@ namespace PhobiaReliefTherapy.UI
             body.overflowMode = TextOverflowModes.Overflow;
             body.ForceMeshUpdate();
             float width = Mathf.Max(64f, body.rectTransform.rect.width);
-            float height = Mathf.Max(body.GetPreferredValues(width, 0f).y, body.preferredHeight) + 24f;
+            float height = Mathf.Max(body.GetPreferredValues(width, 0f).y, body.preferredHeight) + 72f;
             body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
             var content = body.transform.parent as RectTransform;
             if (content != null)

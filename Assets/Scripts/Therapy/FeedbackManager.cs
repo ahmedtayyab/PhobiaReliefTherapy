@@ -56,70 +56,27 @@ namespace PhobiaReliefTherapy.Therapy
         private System.Collections.IEnumerator ShowFeedbackInHeadset()
         {
             yield return null;
-            yield return null;
 
-            Transform card = titleText != null ? titleText.transform.parent : null;
-            if (card == null && summaryText != null)
-                card = summaryText.transform.parent;
-            if (card == null)
+            Canvas canvas = titleText != null ? titleText.GetComponentInParent<Canvas>() : null;
+            if (canvas == null && summaryText != null)
+                canvas = summaryText.GetComponentInParent<Canvas>();
+            if (canvas == null)
                 yield break;
 
-            Canvas oldCanvas = card.GetComponentInParent<Canvas>();
-            var worldGo = GameObject.Find("FeedbackWorldCanvas");
-            if (worldGo == null)
-                worldGo = new GameObject("FeedbackWorldCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            canvas.gameObject.SetActive(true);
+            canvas.enabled = true;
+            if (titleText != null)
+                titleText.transform.parent.gameObject.SetActive(true);
 
-            var worldCanvas = worldGo.GetComponent<Canvas>();
-            worldCanvas.renderMode = RenderMode.WorldSpace;
-            worldCanvas.sortingOrder = 120;
-            var scaler = worldGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            scaler.scaleFactor = 1f;
-
-            var worldRect = worldGo.GetComponent<RectTransform>();
-            worldRect.sizeDelta = new Vector2(1000f, 820f);
-            worldRect.anchorMin = worldRect.anchorMax = new Vector2(0.5f, 0.5f);
-            worldRect.pivot = new Vector2(0.5f, 0.5f);
-
-            card.SetParent(worldGo.transform, false);
-            card.localScale = Vector3.one;
-            card.localRotation = Quaternion.identity;
-            var cardRect = card.GetComponent<RectTransform>();
-            if (cardRect != null)
-            {
-                cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 0.5f);
-                cardRect.pivot = new Vector2(0.5f, 0.5f);
-                cardRect.anchoredPosition = Vector2.zero;
-                cardRect.sizeDelta = new Vector2(900f, 720f);
-            }
-
-            card.gameObject.SetActive(true);
-            worldGo.SetActive(true);
-
-            if (oldCanvas != null && oldCanvas.gameObject != worldGo)
-                oldCanvas.enabled = false;
-
-            PhobiaReliefTherapy.VR.VrWorldMenu.EnsureVrRaycaster(worldCanvas);
+            if (!VrAvailability.IsHeadsetPresent())
+                yield break;
 
             float waited = 0f;
-            while (waited < 4f)
+            while (waited < 5f)
             {
                 Camera cam = PhobiaReliefTherapy.VR.VrWorldMenu.FindVrCamera();
                 if (cam != null)
-                {
-                    worldCanvas.worldCamera = cam;
-                    var dragger = worldGo.GetComponent<PhobiaReliefTherapy.VR.VRMenuDragger>();
-                    if (dragger == null || !dragger.UserPlaced)
-                    {
-                        PhobiaReliefTherapy.VR.VrWorldMenu.PlaceInFront(worldCanvas, cam, 1.25f, ignoreSavedPose: true);
-                        PhobiaReliefTherapy.VR.VrWorldMenu.AttachAndPlace(worldCanvas, cam, recenterIfLoose: false);
-                    }
-                    else
-                    {
-                        PhobiaReliefTherapy.VR.VrWorldMenu.EnsureVrRaycaster(worldCanvas);
-                        dragger.RefreshCollider();
-                    }
-                }
+                    PhobiaReliefTherapy.VR.VrWorldMenu.AttachAndPlace(canvas, cam, recenterIfLoose: true);
 
                 waited += Time.deltaTime;
                 yield return null;

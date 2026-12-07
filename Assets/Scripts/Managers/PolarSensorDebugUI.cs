@@ -66,7 +66,7 @@ namespace PhobiaReliefTherapy.Managers
             if (!Application.isEditor || !ShouldShow() || sensorManager == null)
                 return;
 
-            windowRect.height = collapsed ? 72f : 320f;
+            windowRect.height = collapsed ? 72f : 360f;
             windowRect = GUI.Window(987654, windowRect, DrawWindow, "Editor vitals");
         }
 
@@ -74,7 +74,7 @@ namespace PhobiaReliefTherapy.Managers
         {
             bool mock = sensorManager.UseMockSensor;
             GUILayout.Label(mock
-                ? $"Mock - {sensorManager.CurrentHeartRate} BPM  (40-180)"
+                ? $"Desktop simulation - {sensorManager.CurrentHeartRate} BPM  (40-180)"
                 : sensorManager.IsSensorConnected
                     ? $"Live Polar - {sensorManager.CurrentHeartRate} BPM"
                     : $"Waiting for Polar - {sensorManager.CurrentHeartRate} BPM");
@@ -90,7 +90,7 @@ namespace PhobiaReliefTherapy.Managers
 
             if (mock)
             {
-                GUILayout.Label("Mock inject (forceMockSensor only). Panic uses +32 BPM and a head jerk.");
+                GUILayout.Label("Simulated vitals (no Polar needed). Panic = baseline +32 BPM and a head jerk.");
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("HR +8"))
                     sensorManager.InjectHeartRateOffset(HeartRate.HeartRateBleConstants.InjectStepBpm);
@@ -121,8 +121,18 @@ namespace PhobiaReliefTherapy.Managers
                 GUILayout.Space(4f);
             }
 
-            if (GUILayout.Button(mock ? "Try live Polar (UDP)" : "Reconnect Polar (UDP)"))
-                sensorManager.ReconnectLiveSensor();
+            if (mock)
+            {
+                if (GUILayout.Button("Switch to real Polar (UDP)"))
+                    sensorManager.ReconnectLiveSensor();
+            }
+            else
+            {
+                if (GUILayout.Button("Switch to desktop simulation"))
+                    sensorManager.SetDesktopSimulation(true);
+                if (GUILayout.Button("Reconnect Polar (UDP)"))
+                    sensorManager.ReconnectLiveSensor();
+            }
             if (GUILayout.Button("Collapse (F8)"))
                 collapsed = true;
 

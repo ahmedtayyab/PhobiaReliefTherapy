@@ -114,7 +114,7 @@ namespace PhobiaReliefTherapy.VR
             if (width < 8f && scroll.viewport != null)
                 width = scroll.viewport.rect.width - 20f;
             width = Mathf.Max(64f, width);
-            float height = Mathf.Max(body.GetPreferredValues(width, 0f).y, body.preferredHeight) + 32f;
+            float height = Mathf.Max(body.GetPreferredValues(width, 0f).y, body.preferredHeight) + 72f;
             body.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
             scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
             Canvas.ForceUpdateCanvases();

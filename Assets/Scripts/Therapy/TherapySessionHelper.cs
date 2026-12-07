@@ -12,6 +12,20 @@ namespace PhobiaReliefTherapy.Therapy
     /// </summary>
     public static class TherapySessionHelper
     {
+        /// <summary>
+        /// Puts the exposure camera back only while it still belongs to the scene that is closing.
+        /// Camera.main during unload can already be the next scene, and writing to it twists the headset view.
+        /// </summary>
+        public static void RestoreSceneCamera(GameObject owner, Quaternion originalRotation, CameraClearFlags originalClearFlags)
+        {
+            Camera camera = Camera.main;
+            if (camera == null || owner == null || camera.gameObject.scene != owner.scene)
+                return;
+
+            camera.transform.localRotation = originalRotation;
+            camera.clearFlags = originalClearFlags;
+        }
+
         public static void BeginExposureSession(System.Action<PanicDetectionService.PanicEvaluation> onSafetyTriggered = null)
         {
             LocalSessionStore.ClearOpenSession();
@@ -41,6 +55,54 @@ namespace PhobiaReliefTherapy.Therapy
             SceneLoader.Instance.LoadScene("FeedbackScene");
         }
 
+        /// <summary>
+        /// Panic during exposure: save the session as aborted and send the user back to the
+        /// baseline screen to recalibrate. Replaces the old "AI lowers the stage" behaviour.
+        /// </summary>
+        public static void ReturnToBaselineAfterPanic()
+        {
+            ExposureSessionMonitor.EnsureInstanceExists();
+            if (ExposureSessionMonitor.Instance != null)
+                ExposureSessionMonitor.Instance.StopMonitoring(true);
+
+            UserData.SessionWasAborted = true;
+            TryPersistSession();
+
+            // Fresh state for the next attempt; the aborted session is already saved above.
+            UserData.ResetSessionState();
+            UserData.ReturnedToBaselineAfterPanic = true;
+            SceneLoader.Instance.LoadScene("BaselineScene");
+        }
+
+        /// <summary>
+        /// Therapist Mode: end the current exposure (saved as completed early) and open another scene,
+        /// e.g. the phobia selection screen.
+        /// </summary>
+        public static void EndSessionAndLoad(string sceneName)
+        {
+            ExposureSessionMonitor.EnsureInstanceExists();
+            if (ExposureSessionMonitor.Instance != null)
+                ExposureSessionMonitor.Instance.StopMonitoring(true);
+
+            UserData.SessionWasAborted = true;
+            TryPersistSession();
+            UserData.ResetSessionState();
+            SceneLoader.Instance.LoadScene(sceneName);
+        }
+
+        /// <summary>
+        /// Switch the live exposure to another stage (1-3) without leaving the scene.
+        /// Used by the "next stage" suggestion button and the Therapist Mode stage buttons.
+        /// </summary>
+        public static void SetLiveStage(int stage)
+        {
+            stage = Mathf.Clamp(stage, 1, 3);
+            UserData.CurrentStage = stage;
+            UserData.SelectedDifficulty = PhobiaCatalog.DifficultyFromStage(stage);
+            ApplyDifficultyToSkyboxMaterial(RenderSettings.skybox);
+            AdaptiveExposureController.RaiseStageChanged(stage);
+        }
+
         private static void TryPersistSession()
         {
             try
@@ -60,7 +122,7 @@ namespace PhobiaReliefTherapy.Therapy
 
         public static int GetStageCountForDifficulty()
         {
-            // One AI-selected stage per session (not a manual multi-level run).
+            // One stage per session; the user (or therapist) may switch it live.
             return 1;
         }
 

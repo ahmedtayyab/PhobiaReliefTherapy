@@ -5,6 +5,8 @@ using TMPro;
 using PhobiaReliefTherapy.Theme;
 using PhobiaReliefTherapy.Therapy;
 using PhobiaReliefTherapy.Admin;
+using PhobiaReliefTherapy.UI;
+using PhobiaReliefTherapy.VR;
 
 namespace PhobiaReliefTherapy.Bootstrap
 {
@@ -14,31 +16,74 @@ namespace PhobiaReliefTherapy.Bootstrap
     /// </summary>
     public static class Phase2RuntimeUI
     {
+        public static Canvas EnsureFeedbackCanvas()
+        {
+            var existing = GameObject.Find("FeedbackCanvas");
+            if (existing != null)
+            {
+                var found = existing.GetComponent<Canvas>();
+                if (found != null)
+                {
+                    found.gameObject.SetActive(true);
+                    return found;
+                }
+            }
+
+            return CreateOverlayCanvas("FeedbackCanvas");
+        }
+
         public static Canvas EnsureOverlayCanvas()
         {
-            var existing = Object.FindObjectOfType<Canvas>();
-            if (existing != null && existing.renderMode == RenderMode.ScreenSpaceOverlay)
-                return existing;
+            foreach (var canvas in Object.FindObjectsOfType<Canvas>())
+            {
+                if (canvas == null || canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                    continue;
+                if (IsReservedOverlay(canvas))
+                    continue;
+                return canvas;
+            }
 
+            return CreateOverlayCanvas("Canvas");
+        }
+
+        private static bool IsReservedOverlay(Canvas canvas)
+        {
+            string name = canvas.name;
+            return name == "VitalsOverlayCanvas"
+                || name == "TransitionCanvas"
+                || name == "FeedbackCanvas"
+                || name == VRKeyboard.KEYBOARD_ROOT_NAME
+                || canvas.GetComponentInParent<VR.VRKeyboard>() != null
+                || canvas.GetComponentInParent<SessionVitalsOverlay>() != null;
+        }
+
+        private static Canvas CreateOverlayCanvas(string name)
+        {
             if (Object.FindObjectOfType<EventSystem>() == null)
                 new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
 
-            var canvasGO = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var canvasGO = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = canvasGO.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvasGO.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
+            var rect = canvasGO.GetComponent<RectTransform>();
+            rect.localScale = Vector3.one;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.pivot = new Vector2(0.5f, 0.5f);
             return canvas;
         }
 
         public static void EnsureFeedbackUI(FeedbackManager manager)
         {
-            if (manager.titleText != null && manager.summaryText != null)
+            if (manager.titleText != null && manager.summaryText != null && manager.saveButton != null)
                 return;
 
-            var canvas = EnsureOverlayCanvas();
+            var canvas = EnsureFeedbackCanvas();
             var card = CreateCard(canvas.transform, new Vector2(900, 720));
 
             manager.titleText = CreateText("FeedbackTitle", card.transform, "Session Feedback", 42, TextAlignmentOptions.Center);

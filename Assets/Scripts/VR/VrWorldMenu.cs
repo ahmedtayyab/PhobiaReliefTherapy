@@ -31,7 +31,7 @@ namespace PhobiaReliefTherapy.VR
 
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.worldCamera = camera;
-            bool forceFront = canvas.name == "FeedbackWorldCanvas";
+            bool forceFront = canvas.name == "FeedbackCanvas" || canvas.name == "FeedbackWorldCanvas";
             if (forceFront || (recenterIfLoose && !VrMenuPose.TryApplyScreen(canvas.transform, camera)))
                 PlaceInFront(canvas, camera, forceFront ? 1.25f : DefaultDistance, ignoreSavedPose: forceFront);
 
@@ -118,8 +118,7 @@ namespace PhobiaReliefTherapy.VR
                 return true;
             return canvas.name == "TransitionCanvas"
                 || canvas.name == "VitalsOverlayCanvas"
-                || canvas.name == VRKeyboard.KEYBOARD_ROOT_NAME
-                || canvas.name == "FeedbackWorldCanvas";
+                || canvas.name == VRKeyboard.KEYBOARD_ROOT_NAME;
         }
     }
 }

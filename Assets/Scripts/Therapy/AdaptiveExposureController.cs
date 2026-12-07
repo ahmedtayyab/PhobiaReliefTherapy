@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 using PhobiaReliefTherapy.Data;
 using PhobiaReliefTherapy.UI;
@@ -8,24 +9,36 @@ namespace PhobiaReliefTherapy.Therapy
 {
     /// <summary>
     /// Live AI overlay during exposure (UC-08 / UC-10 / §3.2.7).
-    /// Panic score from HR + head movement/jerk decides: continue, lower stage, or return to Safe Room.
+    /// - Panic (any level) returns the user to the baseline screen; the AI never lowers the stage itself.
+    /// - Sustained calm shows a small "next stage" button; the user decides whether to advance.
+    /// - Therapist Mode replaces both with a small manual stage / phobia menu.
     /// </summary>
     public class AdaptiveExposureController : MonoBehaviour
     {
         public static AdaptiveExposureController Instance { get; private set; }
         public static event System.Action<int> StageChanged;
 
+        private const float CalmSecondsBeforeSuggestion = 20f;
+        private const float PanicReturnDelaySeconds = 2.5f;
+
         private TextMeshProUGUI recText;
         private CanvasGroup recGroup;
+        private Button nextStageButton;
+        private TextMeshProUGUI nextStageLabel;
+        private GameObject therapistPanel;
         private float calmSeconds;
-        private float lastStageChangeTime;
-        private bool lowering;
-        private bool returningToSafe;
+        private bool returningToBaseline;
+        private Coroutine fadeRoutine;
 
         public static void EnsureInstanceExists()
         {
             if (Instance == null)
                 new GameObject("AdaptiveExposureController").AddComponent<AdaptiveExposureController>();
+        }
+
+        public static void RaiseStageChanged(int stage)
+        {
+            StageChanged?.Invoke(stage);
         }
 
         private void Awake()
@@ -53,10 +66,8 @@ namespace PhobiaReliefTherapy.Therapy
 
         public void BeginSessionOverlay()
         {
-            returningToSafe = false;
-            lowering = false;
+            returningToBaseline = false;
             calmSeconds = 0f;
-            lastStageChangeTime = Time.time;
             BuildHud();
         }
 
@@ -64,95 +75,208 @@ namespace PhobiaReliefTherapy.Therapy
         {
             if (recText != null)
                 Destroy(recText.gameObject);
+            if (nextStageButton != null)
+                Destroy(nextStageButton.gameObject);
+            if (therapistPanel != null)
+                Destroy(therapistPanel);
             recText = null;
             recGroup = null;
+            nextStageButton = null;
+            nextStageLabel = null;
+            therapistPanel = null;
         }
 
         private void BuildHud()
         {
             EndSessionOverlay();
             var canvas = ClinicalUIFactory.EnsureOverlayCanvas();
-            recText = ClinicalUIFactory.CreateText("AiRecText", canvas.transform, "", 22, TextAlignmentOptions.Center, UIElementType.HeadingText);
+            Transform root = ClinicalUIFactory.OverlayRoot(canvas);
+
+            recText = ClinicalUIFactory.CreateText("AiRecText", root, "", 22, TextAlignmentOptions.Center, UIElementType.HeadingText);
             ClinicalUIFactory.Anchor(recText.rectTransform, new Vector2(0.22f, 0.86f), new Vector2(0.78f, 0.96f));
+            IgnoreLayout(recText.gameObject);
             recGroup = recText.gameObject.AddComponent<CanvasGroup>();
             recGroup.alpha = 0f;
+            recGroup.blocksRaycasts = false;
             recText.raycastTarget = false;
+
+            if (UserData.IsTherapistMode)
+                BuildTherapistPanel(root);
+            else
+                BuildNextStageButton(root);
         }
+
+        // ---------- AI mode: next-stage suggestion ----------
+
+        private void BuildNextStageButton(Transform root)
+        {
+            nextStageButton = ClinicalUIFactory.CreateButton("NextStageSuggestion", root, "Ready for next stage", true);
+            var rect = nextStageButton.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 0f);
+            rect.pivot = new Vector2(0f, 0f);
+            rect.sizeDelta = new Vector2(330f, 60f);
+            rect.anchoredPosition = new Vector2(40f, 40f);
+            IgnoreLayout(nextStageButton.gameObject);
+
+            nextStageLabel = nextStageButton.GetComponentInChildren<TextMeshProUGUI>();
+            if (nextStageLabel != null)
+                nextStageLabel.fontSizeMax = 20f;
+
+            nextStageButton.onClick.AddListener(AcceptNextStage);
+            nextStageButton.gameObject.SetActive(false);
+        }
+
+        private void ShowNextStageSuggestion()
+        {
+            if (nextStageButton == null || UserData.CurrentStage >= 3)
+                return;
+
+            int next = UserData.CurrentStage + 1;
+            if (nextStageLabel != null)
+                nextStageLabel.text = $"Calm - try Stage {next}  >";
+
+            if (!nextStageButton.gameObject.activeSelf)
+            {
+                nextStageButton.gameObject.SetActive(true);
+                UserData.AiStageRecommendation = $"AI suggests advancing to Stage {next}.";
+                SessionMetrics.LastAiRecommendation = $"Suggest advance to Stage {next}";
+            }
+        }
+
+        private void HideNextStageSuggestion()
+        {
+            if (nextStageButton != null && nextStageButton.gameObject.activeSelf)
+                nextStageButton.gameObject.SetActive(false);
+        }
+
+        private void AcceptNextStage()
+        {
+            if (returningToBaseline || UserData.CurrentStage >= 3)
+                return;
+
+            int next = UserData.CurrentStage + 1;
+            HideNextStageSuggestion();
+            calmSeconds = 0f;
+            TherapySessionHelper.SetLiveStage(next);
+            SessionMetrics.LastAiRecommendation = $"User advanced to Stage {next}";
+            ShowMessage($"Stage {next} started.");
+        }
+
+        // ---------- Therapist Mode: manual stage / phobia menu ----------
+
+        private void BuildTherapistPanel(Transform root)
+        {
+            therapistPanel = new GameObject("TherapistModePanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            therapistPanel.transform.SetParent(root, false);
+            IgnoreLayout(therapistPanel);
+            var rect = therapistPanel.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 0f);
+            rect.pivot = new Vector2(0f, 0f);
+            rect.sizeDelta = new Vector2(560f, 120f);
+            rect.anchoredPosition = new Vector2(30f, 30f);
+            therapistPanel.GetComponent<Image>().color = new Color(0.05f, 0.05f, 0.07f, 0.55f);
+
+            var title = ClinicalUIFactory.CreateText("TherapistModeTitle", therapistPanel.transform,
+                "Therapist Mode", 16, TextAlignmentOptions.Left);
+            ClinicalUIFactory.Anchor(title.rectTransform, new Vector2(0.03f, 0.66f), new Vector2(0.97f, 0.96f));
+            title.raycastTarget = false;
+
+            for (int stage = 1; stage <= 3; stage++)
+            {
+                int captured = stage;
+                var btn = ClinicalUIFactory.CreateButton($"TherapistStage{stage}", therapistPanel.transform, $"Stage {stage}", false);
+                float x0 = 0.02f + (stage - 1) * 0.215f;
+                ClinicalUIFactory.Anchor(btn.GetComponent<RectTransform>(), new Vector2(x0, 0.08f), new Vector2(x0 + 0.2f, 0.62f));
+                SetLabelSize(btn, 17f);
+                btn.onClick.AddListener(() => SelectTherapistStage(captured));
+            }
+
+            var phobias = ClinicalUIFactory.CreateButton("TherapistChangePhobia", therapistPanel.transform, "Change phobia", false);
+            ClinicalUIFactory.Anchor(phobias.GetComponent<RectTransform>(), new Vector2(0.67f, 0.08f), new Vector2(0.98f, 0.62f));
+            SetLabelSize(phobias, 17f);
+            phobias.onClick.AddListener(() =>
+            {
+                if (returningToBaseline)
+                    return;
+                returningToBaseline = true;
+                EndSessionOverlay();
+                TherapySessionHelper.EndSessionAndLoad("PhobiaSelectionScene");
+            });
+        }
+
+        private void SelectTherapistStage(int stage)
+        {
+            if (returningToBaseline || stage == UserData.CurrentStage)
+                return;
+
+            TherapySessionHelper.SetLiveStage(stage);
+            SessionMetrics.LastAiRecommendation = $"Therapist set Stage {stage}";
+            ShowMessage($"Stage {stage}");
+        }
+
+        // ---------- Live evaluation ----------
 
         private void OnEvaluation(PanicDetectionService.PanicEvaluation evaluation)
         {
+            if (returningToBaseline)
+                return;
+
+            if (UserData.IsTherapistMode)
+            {
+                // Measured and logged (graphs + session record), but no automatic action.
+                return;
+            }
+
             UserData.AiStageRecommendation = evaluation.AiRecommendation;
 
             if (evaluation.PanicScore < 10f)
             {
                 calmSeconds += 1f;
-                if (calmSeconds >= 20f && UserData.CurrentStage < 3 && Time.time - lastStageChangeTime > 12f)
-                {
-                    ShowRecommendation("Calm and stable. AI recommends advancing to the next stage after this session.");
-                    calmSeconds = 0f;
-                }
+                if (calmSeconds >= CalmSecondsBeforeSuggestion && UserData.CurrentStage < 3)
+                    ShowNextStageSuggestion();
                 return;
             }
 
+            // Stress rising: the suggestion no longer applies.
             calmSeconds = 0f;
-
-            if (evaluation.Classification == "Panic Detected" && !lowering && Time.time - lastStageChangeTime > 8f)
-            {
-                LowerStage();
-            }
+            HideNextStageSuggestion();
         }
 
-        private void LowerStage()
+        /// <summary>Called by ExposureSessionMonitor once panic is confirmed (AI mode only).</summary>
+        public void HandlePanic(PanicDetectionService.PanicEvaluation evaluation)
         {
-            lowering = true;
-            int previous = UserData.CurrentStage;
-            int next = Mathf.Max(1, previous - 1);
-            UserData.CurrentStage = next;
-            UserData.SelectedDifficulty = PhobiaCatalog.DifficultyFromStage(next);
-            lastStageChangeTime = Time.time;
-            SessionMetrics.LastAiRecommendation = $"Repeat / reduce to Stage {next}";
-            ShowRecommendation($"Stress rising. AI lowered intensity to Stage {next}.");
-            TherapySessionHelper.ApplyDifficultyToSkyboxMaterial(RenderSettings.skybox);
-            StageChanged?.Invoke(next);
-            lowering = false;
-        }
-
-        public void HandleSeverePanic(PanicDetectionService.PanicEvaluation evaluation)
-        {
-            if (returningToSafe)
+            if (returningToBaseline)
                 return;
 
-            returningToSafe = true;
-            ShowRecommendation("Severe panic detected. Returning you slowly to the Safe Room.");
-            SessionMetrics.LastAiRecommendation = evaluation.AiRecommendation;
-            StartCoroutine(SlowReturn());
+            returningToBaseline = true;
+            HideNextStageSuggestion();
+            SessionMetrics.LastAiRecommendation = "Panic detected - return to baseline";
+            ShowMessage("Stress is high. Taking you back to baseline to recalibrate.", false);
+            StartCoroutine(ReturnAfterDelay());
         }
 
-        private System.Collections.IEnumerator SlowReturn()
+        private System.Collections.IEnumerator ReturnAfterDelay()
         {
-            float t = 0f;
-            while (t < 1.4f)
-            {
-                t += Time.deltaTime;
-                yield return null;
-            }
-
-            TherapySessionHelper.AbortToSafeRoom(true);
+            yield return new WaitForSeconds(PanicReturnDelaySeconds);
             EndSessionOverlay();
+            TherapySessionHelper.ReturnToBaselineAfterPanic();
         }
 
-        private void ShowRecommendation(string message)
+        // ---------- helpers ----------
+
+        private void ShowMessage(string message, bool fade = true)
         {
             if (recText == null)
                 return;
 
             recText.text = message;
             recGroup.alpha = 1f;
-            StopCoroutine(nameof(FadeRecommendation));
-            StartCoroutine(FadeRecommendation());
+            if (fadeRoutine != null)
+                StopCoroutine(fadeRoutine);
+            fadeRoutine = fade ? StartCoroutine(FadeMessage()) : null;
         }
 
-        private System.Collections.IEnumerator FadeRecommendation()
+        private System.Collections.IEnumerator FadeMessage()
         {
             yield return new WaitForSeconds(3.5f);
             float t = 0f;
@@ -162,7 +286,22 @@ namespace PhobiaReliefTherapy.Therapy
                 recGroup.alpha = 1f - t;
                 yield return null;
             }
+            fadeRoutine = null;
         }
 
+        private static void SetLabelSize(Button button, float size)
+        {
+            var label = button.GetComponentInChildren<TextMeshProUGUI>();
+            if (label != null)
+                label.fontSizeMax = size;
+        }
+
+        private static void IgnoreLayout(GameObject go)
+        {
+            var layout = go.GetComponent<LayoutElement>();
+            if (layout == null)
+                layout = go.AddComponent<LayoutElement>();
+            layout.ignoreLayout = true;
+        }
     }
 }

@@ -139,6 +139,8 @@ namespace PhobiaReliefTherapy.Theme
             {
                 if (IsProtectedCanvas(canvas))
                     continue;
+                if (!HasVisibleUi(canvas))
+                    continue;
 
                 VrWorldMenu.AttachAndPlace(canvas, mainCamera, recenterIfLoose: true);
                 if (canvas.renderMode == RenderMode.WorldSpace)
@@ -147,6 +149,13 @@ namespace PhobiaReliefTherapy.Theme
 
             VRRigBuilder.BuildVRRig(mainCamera, mainCanvas);
             AttachKeyboardTriggers();
+        }
+
+        private static bool HasVisibleUi(Canvas canvas)
+        {
+            if (canvas.GetComponentInChildren<UnityEngine.UI.Graphic>(true) != null)
+                return true;
+            return canvas.GetComponentInChildren<TMPro.TMP_Text>(true) != null;
         }
 
         private static bool IsProtectedCanvas(Canvas canvas)

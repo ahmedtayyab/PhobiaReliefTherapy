@@ -64,7 +64,12 @@ namespace PhobiaReliefTherapy.Therapy
 
             var startBtn = ClinicalUIFactory.CreateButton("StartSessionButton", card, "Start New Session");
             ClinicalUIFactory.Anchor(startBtn.GetComponent<RectTransform>(), new Vector2(0.18f, 0.48f), new Vector2(0.48f, 0.48f), new Vector2(0, 58), new Vector2(0, 0));
-            startBtn.onClick.AddListener(() => SceneLoader.Instance.LoadScene("PhobiaSelectionScene"));
+            startBtn.onClick.AddListener(() =>
+            {
+                // The user dashboard always runs the normal AI-guided flow.
+                UserData.AllowManualStageSelection = false;
+                SceneLoader.Instance.LoadScene("PhobiaSelectionScene");
+            });
 
             var progressBtn = ClinicalUIFactory.CreateButton("ViewProgressButton", card, "View Progress", false);
             ClinicalUIFactory.Anchor(progressBtn.GetComponent<RectTransform>(), new Vector2(0.52f, 0.48f), new Vector2(0.82f, 0.48f), new Vector2(0, 58));
@@ -391,6 +396,7 @@ namespace PhobiaReliefTherapy.Therapy
             UserData.Username = "Guest";
             UserData.Email = "";
             UserData.IsAdmin = false;
+            UserData.AllowManualStageSelection = false;
             UserData.AuthenticatedViaCloud = false;
             PlayerPrefs.DeleteKey("auth_token");
             SceneLoader.Instance.LoadScene("LoginScene");

@@ -199,14 +199,14 @@ namespace PhobiaReliefTherapy.VR
             return TryGetAim(hand, out aim, out stick);
         }
 
-        private static XRRayInteractor[] cachedInteractors;
+        private static UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor[] cachedInteractors;
         private static float interactorCacheTime;
 
-        private static XRRayInteractor[] Interactors()
+        private static UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor[] Interactors()
         {
             if (cachedInteractors == null || Time.unscaledTime - interactorCacheTime > 0.4f)
             {
-                cachedInteractors = Object.FindObjectsOfType<XRRayInteractor>();
+                cachedInteractors = Object.FindObjectsOfType<UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor>();
                 interactorCacheTime = Time.unscaledTime;
             }
 

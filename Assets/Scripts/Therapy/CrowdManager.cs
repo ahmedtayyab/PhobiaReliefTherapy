@@ -94,7 +94,7 @@ namespace PhobiaReliefTherapy.Therapy
         {
             if (sessionEnded) return;
             sessionEnded = true;
-            TherapySessionHelper.AbortToSafeRoom(true);
+            TherapySessionHelper.ReturnToBaselineAfterPanic();
         }
 
         private void Update()
@@ -550,12 +550,7 @@ namespace PhobiaReliefTherapy.Therapy
         {
             AdaptiveExposureController.StageChanged -= OnAdaptiveStageChanged;
             Debug.Log("CrowdManager component destroyed. Restoring environment.");
-            // Restore camera clear flags and rotation
-            if (Camera.main != null)
-            {
-                Camera.main.transform.localRotation = originalCameraRotation;
-                Camera.main.clearFlags = originalCameraClearFlags;
-            }
+            TherapySessionHelper.RestoreSceneCamera(gameObject, originalCameraRotation, originalCameraClearFlags);
 
             // Restore skybox
             if (hasAppliedSkybox && originalSkyboxMaterial != null)

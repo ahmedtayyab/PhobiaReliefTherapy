@@ -103,6 +103,67 @@ namespace PhobiaReliefTherapy.Testing
                 LocalAccountStore.DeleteAccount(admin.Id, temp.Id, out _);
             }
 
+            Check("UC-03 height scene", PhobiaCatalog.ExposureSceneName("Height") == "HeightScene");
+            Check("UC-03 darkness scene", PhobiaCatalog.ExposureSceneName("Darkness") == "DarknessScene");
+            Check("UC-03 crowd scene", PhobiaCatalog.ExposureSceneName("Crowd") == "CrowdScene");
+            Check("UC-03 unknown phobia has no scene", string.IsNullOrEmpty(PhobiaCatalog.ExposureSceneName("None")));
+            Check("UC-03 acrophobia alias maps to Height", PhobiaCatalog.Normalize("Acrophobia") == "Height");
+            Check("UC-03 nyctophobia alias maps to Darkness", PhobiaCatalog.Normalize("Nyctophobia") == "Darkness");
+            Check("UC-03 ochlophobia alias maps to Crowd", PhobiaCatalog.Normalize("Ochlophobia") == "Crowd");
+            Check("UC-04 difficulty labels round-trip",
+                PhobiaCatalog.FromDifficultyLabel("Beginner") == "Low" &&
+                PhobiaCatalog.FromDifficultyLabel("Intermediate") == "Medium" &&
+                PhobiaCatalog.FromDifficultyLabel("Advanced") == "High" &&
+                PhobiaCatalog.ToDifficultyLabel("Low") == "Beginner");
+
+            bool therapist = UserData.AllowManualStageSelection;
+            UserData.AllowManualStageSelection = true;
+            UserData.SelectedDifficulty = "Low";
+            ExposureStageAdvisor.AssignStageFromBaseline(70, 2f);
+            Check("UC-08 therapist mode keeps the chosen stage", UserData.CurrentStage == 1,
+                $"stage={UserData.CurrentStage}");
+            UserData.AllowManualStageSelection = therapist;
+
+            UserData.BaselineHeartRate = 75;
+            SessionMetrics.BaselineHeadMovementScore = 15f;
+            var calmEdge = PanicDetectionService.Evaluate(94, 15f, 0f);
+            Check("UC-10 calm boundary score 9.5", calmEdge.PanicScore < 10f && calmEdge.Classification == "Calm Stress",
+                $"score={calmEdge.PanicScore:F2}");
+            var panicBand = PanicDetectionService.Evaluate(110, 15f, 0f);
+            Check("UC-10 panic band score 17.5", panicBand.Classification == "Panic Detected" && !panicBand.TriggerSafetyMechanism,
+                $"score={panicBand.PanicScore:F2} class={panicBand.Classification}");
+            var below = PanicDetectionService.Evaluate(40, 15f, 0f);
+            Check("UC-10 below baseline stays calm", below.PanicScore == 0f && below.Classification == "Calm Stress",
+                $"score={below.PanicScore:F2}");
+
+            var unknown = LocalAccountStore.TryLogin("missing-person@phobia.local", "user1234", out string missingErr);
+            Check("UC-01 unknown email rejected", unknown == null && missingErr == "No account found for that email.", missingErr);
+
+            if (admin != null)
+            {
+                bool selfDelete = LocalAccountStore.DeleteAccount(admin.Id, admin.Id, out string selfErr);
+                Check("UC-13 admin cannot delete own account", !selfDelete && selfErr == "You cannot delete your own account.", selfErr);
+
+                string pwEmail = "pw-" + System.Guid.NewGuid().ToString("N").Substring(0, 8) + "@phobia.local";
+                var pwUser = LocalAccountStore.Register("pw_user", pwEmail, "temp1234", false, out string pwReg);
+                bool shortRejected = pwUser != null && !LocalAccountStore.ChangePassword(pwUser.Id, "short", out string shortErr)
+                    && shortErr == "Password must be at least 8 characters.";
+                Check("UC-02 short password rejected", shortRejected, pwReg);
+                if (pwUser != null)
+                    LocalAccountStore.DeleteAccount(admin.Id, pwUser.Id, out _);
+            }
+
+            SessionTiming.SkipRequested = false;
+            bool idle = !SessionTiming.ConsumeSkip();
+            SessionTiming.SkipRequested = true;
+            bool once = SessionTiming.ConsumeSkip() && !SessionTiming.ConsumeSkip();
+            Check("session skip fires only once", idle && once);
+            Check("live session timers",
+                !SessionTiming.LaptopPlaytest &&
+                SessionTiming.BaselineSeconds == 60f &&
+                SessionTiming.ExposureSeconds == 120f &&
+                SessionTiming.SafeRoomCountdownSeconds == 5f);
+
             log.Insert(0, $"SRS logic tests: {passed} passed, {failed} failed\n\n");
             return log.ToString();
         }
