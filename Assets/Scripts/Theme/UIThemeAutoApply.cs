@@ -65,6 +65,13 @@ namespace PhobiaReliefTherapy.Theme
 
         private System.Collections.IEnumerator ConfigureCanvasesRoutine()
         {
+            float waited = 0f;
+            while (!IsVRActive() && waited < 8f)
+            {
+                waited += 0.25f;
+                yield return new WaitForSeconds(0.25f);
+            }
+
             if (!IsVRActive())
                 yield break;
 

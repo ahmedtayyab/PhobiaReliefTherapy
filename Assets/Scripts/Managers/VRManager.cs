@@ -60,21 +60,39 @@ namespace PhobiaReliefTherapy.Managers
         public void InitializeVR()
         {
             DetectVRAvailability();
+            if (IsVRAvailable)
+            {
+                if (!IsVRSessionActive || UseMockVR)
+                    Debug.Log("VRManager: Meta Quest Link session is active.");
+                UseMockVR = false;
+                IsVRSessionActive = true;
+                return;
+            }
+
             if (IsVRSessionActive)
                 return;
 
-            if (IsVRAvailable)
+            Debug.Log("VRManager: Waiting for Meta Quest Link. The Game view stays flat until the headset session is focused.");
+            UseMockVR = true;
+            IsVRSessionActive = true;
+            StartCoroutine(WaitForLink());
+        }
+
+        private System.Collections.IEnumerator WaitForLink()
+        {
+            float waited = 0f;
+            while (waited < 8f && !IsVRAvailable)
             {
-                Debug.Log($"VRManager: Initializing VR session for {CurrentPlatform}.");
-                UseMockVR = false;
-            }
-            else
-            {
-                Debug.Log("VRManager: Starting mock VR session for editor/mobile testing.");
-                UseMockVR = true;
+                waited += 0.25f;
+                yield return new WaitForSeconds(0.25f);
+                DetectVRAvailability();
             }
 
-            IsVRSessionActive = true;
+            if (IsVRAvailable)
+            {
+                UseMockVR = false;
+                Debug.Log("VRManager: Meta Quest Link session is active.");
+            }
         }
 
         public void StopVRSession()
