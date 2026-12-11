@@ -116,8 +116,7 @@ namespace PhobiaReliefTherapy.Therapy
             }
 
             float deltaHr = heartRate - UserData.BaselineHeartRate;
-            float movementFloor = Mathf.Max(15f, SessionMetrics.BaselineHeadMovementScore);
-            if (deltaHr > 16f || movementScore > movementFloor * 2.4f)
+            if (PanicDetectionService.IsStressSample(deltaHr, movementScore))
                 consecutiveStressSeconds += 1f;
             else
                 consecutiveStressSeconds = 0f;
@@ -130,10 +129,12 @@ namespace PhobiaReliefTherapy.Therapy
                 SessionMetrics.RecordPanicEvent(PanicDetectionService.ToRecord(evaluation));
             }
 
-            // Any panic (score >= 10, "Panic Detected" or "Severe Panic") ends the exposure and
-            // returns the user to baseline. Two seconds in a row are required so one noisy
-            // sensor reading cannot end a session. Therapist Mode only logs panic.
-            if (evaluation.PanicScore >= 10f)
+            // Any panic (score >= 10, "Panic Detected" or "Severe Panic") or HR at/above the
+            // safety threshold (dHR >= 32) ends the exposure and returns the user to baseline.
+            // Two seconds in a row are required so one noisy sensor reading cannot end a session.
+            // Therapist Mode only logs panic.
+            if (evaluation.PanicScore >= 10f ||
+                PanicDetectionService.ExceedsHrSafetyThreshold(evaluation.DeltaHeartRate))
                 consecutivePanicSeconds += 1f;
             else
                 consecutivePanicSeconds = 0f;

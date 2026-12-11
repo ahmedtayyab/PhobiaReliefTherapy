@@ -5,7 +5,8 @@ using PhobiaReliefTherapy.Managers.HeartRate;
 namespace PhobiaReliefTherapy.Therapy
 {
     /// <summary>
-    /// Selects exposure stage from baseline vitals and the user's requested difficulty (SRS §3.2.7 / UC-08).
+    /// Computes baseline readiness from vitals (SRS §3.2.7 / UC-08). Self-guided sessions always
+    /// start at Stage 1; Therapist Mode keeps the therapist's chosen stage.
     /// Live Polar rest is typically 70-95 BPM; stage gates use that range, not a low-70s lab rest.
     /// </summary>
     public static class ExposureStageAdvisor
@@ -36,10 +37,13 @@ namespace PhobiaReliefTherapy.Therapy
             }
             else
             {
-                UserData.CurrentStage = aiStage;
-                UserData.SelectedDifficulty = PhobiaCatalog.DifficultyFromStage(aiStage);
+                // Self-guided: always start at Stage 1. The baseline readiness level is still
+                // computed and reported, but never used to skip stages.
+                UserData.CurrentStage = 1;
+                UserData.SelectedDifficulty = PhobiaCatalog.DifficultyFromStage(1);
                 UserData.AiStageRecommendation =
-                    $"AI selected Stage {aiStage} ({PhobiaCatalog.ToDifficultyLabel(UserData.SelectedDifficulty)}). Chosen from baseline heart rate and head movement.";
+                    $"Starting at Stage 1 (Beginner). Baseline readiness: Stage {aiStage}. " +
+                    "Stay calm to be offered the next stage.";
             }
 
             Debug.Log($"ExposureStageAdvisor: Stage {UserData.CurrentStage} ({UserData.SelectedDifficulty}) - {UserData.AiStageRecommendation}");

@@ -547,6 +547,7 @@ namespace PhobiaReliefTherapy.Therapy
             ApplyStageTexture(stage);
             TherapySessionHelper.ApplyDifficultyToSkyboxMaterial(RenderSettings.skybox);
 
+            SessionTiming.RestartRequested = false;
             float remaining = SessionTiming.ExposureSeconds;
             while (remaining > 0)
             {
@@ -555,6 +556,8 @@ namespace PhobiaReliefTherapy.Therapy
 
                 if (SessionTiming.ConsumeSkip())
                     remaining = 0f;
+                else if (SessionTiming.ConsumeRestart())
+                    remaining = SessionTiming.ExposureSeconds;
 
                 if (timerText != null)
                     timerText.text = Mathf.CeilToInt(remaining).ToString() + "s";

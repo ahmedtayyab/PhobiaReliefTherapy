@@ -661,8 +661,11 @@ namespace PhobiaReliefTherapy.Therapy
 
             if (UserData.ReturnedToBaselineAfterPanic)
             {
-                stageLine = "Your last exposure was stopped because stress rose too high. Baseline has been re-measured.\n" + stageLine;
+                stageLine = UserData.StopRecommendedAfterPanic
+                    ? "Severe panic was detected in your last exposure. We recommend stopping for today. Baseline has been re-measured.\n" + stageLine
+                    : "Your last exposure was stopped because stress rose too high. Baseline has been re-measured.\n" + stageLine;
                 UserData.ReturnedToBaselineAfterPanic = false;
+                UserData.StopRecommendedAfterPanic = false;
             }
 
             var rec = ClinicalUIFactory.CreateText("BaselineResultsRec", card,

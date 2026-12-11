@@ -18,6 +18,23 @@ namespace PhobiaReliefTherapy.Data
         public static float ExposureSeconds => 120f;
         public static float SafeRoomCountdownSeconds => 5f;
 
+        /// <summary>Set when the user accepts the AI's next-stage suggestion: the exposure timer starts over.</summary>
+        public static bool RestartRequested { get; set; }
+
+        public static void RequestTimerRestart()
+        {
+            RestartRequested = true;
+        }
+
+        public static bool ConsumeRestart()
+        {
+            if (!RestartRequested)
+                return false;
+
+            RestartRequested = false;
+            return true;
+        }
+
         public static bool ConsumeSkip()
         {
             if (!SkipRequested)

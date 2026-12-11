@@ -39,7 +39,7 @@ namespace PhobiaReliefTherapy.Therapy
             if (instructionText != null)
                 instructionText.text = UserData.IsTherapistMode
                     ? "Therapist Mode: choose a phobia, then choose the stage yourself."
-                    : "Choose a phobia track. AI will set the starting stage from baseline heart rate and head movement.";
+                    : "Choose a phobia track. Every session starts at Stage 1 after a baseline check.";
 
             UpdateSelectedPhobiaText();
 

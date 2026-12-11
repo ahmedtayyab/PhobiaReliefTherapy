@@ -58,17 +58,18 @@ namespace PhobiaReliefTherapy.Testing
 
             UserData.SelectedDifficulty = "High";
             ExposureStageAdvisor.AssignStageFromBaseline(95, 40f);
-            Check("UC-08 AI will not start Advanced on elevated baseline", UserData.CurrentStage == 1,
+            Check("UC-08 self-guided starts Stage 1 on elevated baseline", UserData.CurrentStage == 1,
                 $"stage={UserData.CurrentStage}");
 
             UserData.SelectedDifficulty = "High";
             ExposureStageAdvisor.AssignStageFromBaseline(70, 2f);
-            Check("UC-08 calm baseline can keep a high request", UserData.CurrentStage == 3,
-                $"stage={UserData.CurrentStage}");
+            Check("UC-08 self-guided starts Stage 1 on calm baseline", UserData.CurrentStage == 1 &&
+                UserData.AiStageRecommendation.Contains("readiness: Stage 3"),
+                $"stage={UserData.CurrentStage} rec={UserData.AiStageRecommendation}");
 
             UserData.SelectedDifficulty = "High";
             ExposureStageAdvisor.AssignStageFromBaseline(88, 6f);
-            Check("UC-08 live Polar rest 88 BPM is still Advanced", UserData.CurrentStage == 3,
+            Check("UC-08 self-guided never skips to Advanced", UserData.CurrentStage == 1,
                 $"stage={UserData.CurrentStage}");
 
             Check("UC-03 height description exists", PhobiaCatalog.Description("Height").Contains("balcony"));
@@ -132,6 +133,24 @@ namespace PhobiaReliefTherapy.Testing
             var panicBand = PanicDetectionService.Evaluate(110, 15f, 0f);
             Check("UC-10 panic band score 17.5", panicBand.Classification == "Panic Detected" && !panicBand.TriggerSafetyMechanism,
                 $"score={panicBand.PanicScore:F2} class={panicBand.Classification}");
+            Check("UC-10 dHR 19 calm score is near threshold (repeat stage)",
+                PanicDetectionService.IsNearThreshold(calmEdge) && !PanicDetectionService.IsComfortable(calmEdge),
+                $"dHR={calmEdge.DeltaHeartRate:F0} score={calmEdge.PanicScore:F2}");
+            var comfortable = PanicDetectionService.Evaluate(85, 15f, 0f);
+            Check("UC-10 dHR 10 calm is comfortable (next stage can be offered)",
+                PanicDetectionService.IsComfortable(comfortable) && !PanicDetectionService.IsNearThreshold(comfortable),
+                $"dHR={comfortable.DeltaHeartRate:F0} score={comfortable.PanicScore:F2}");
+            Check("UC-10 HR safety threshold is dHR >= 32",
+                PanicDetectionService.ExceedsHrSafetyThreshold(32f) && !PanicDetectionService.ExceedsHrSafetyThreshold(31f));
+
+            var headOnly = PanicDetectionService.Evaluate(78, 200f, 30f);
+            Check("UC-10 head movement alone (dHR 3) stays calm", headOnly.PanicScore < 10f && headOnly.Classification == "Calm Stress",
+                $"score={headOnly.PanicScore:F2} class={headOnly.Classification}");
+            var headModerateHr = PanicDetectionService.Evaluate(90, 200f, 30f);
+            Check("UC-10 head movement + dHR 15 is at most Panic Detected, not Severe",
+                headModerateHr.PanicScore >= 10f && headModerateHr.PanicScore < 18f && headModerateHr.Classification == "Panic Detected",
+                $"score={headModerateHr.PanicScore:F2} class={headModerateHr.Classification}");
+
             var below = PanicDetectionService.Evaluate(40, 15f, 0f);
             Check("UC-10 below baseline stays calm", below.PanicScore == 0f && below.Classification == "Calm Stress",
                 $"score={below.PanicScore:F2}");

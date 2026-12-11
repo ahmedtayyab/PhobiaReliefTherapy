@@ -148,12 +148,14 @@ namespace PhobiaReliefTherapy.VR
         private static void CreateController(Transform parent, string name, XRNode node,
                                              XRInteractionManager interactionManager, Camera mainCamera)
         {
-            GameObject controllerGO = new GameObject(name,
-                typeof(XRController),
-                typeof(UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor),
-                typeof(LineRenderer),
-                typeof(UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals.XRInteractorLineVisual)
-            );
+            // Build inactive and activate at the end: XRInteractorLineVisual looks up the ray interactor
+            // once in Awake, so every component must exist before any Awake/OnEnable runs.
+            GameObject controllerGO = new GameObject(name);
+            controllerGO.SetActive(false);
+            controllerGO.AddComponent<XRController>();
+            controllerGO.AddComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.XRRayInteractor>();
+            controllerGO.AddComponent<LineRenderer>();
+            controllerGO.AddComponent<UnityEngine.XR.Interaction.Toolkit.Interactors.Visuals.XRInteractorLineVisual>();
             controllerGO.transform.SetParent(parent, false);
 
             // Configure Device-Based Controller tracking
@@ -224,6 +226,8 @@ namespace PhobiaReliefTherapy.VR
             gate.node = node;
             gate.line = lineRenderer;
             gate.visual = lineVisual;
+
+            controllerGO.SetActive(true);
         }
 
         /// <summary>

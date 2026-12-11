@@ -10,7 +10,8 @@ namespace PhobiaReliefTherapy.Therapy
     /// <summary>
     /// Live AI overlay during exposure (UC-08 / UC-10 / §3.2.7).
     /// - Panic (any level) returns the user to the baseline screen; the AI never lowers the stage itself.
-    /// - Sustained calm shows a small "next stage" button; the user decides whether to advance.
+    /// - Sustained comfortable calm (score &lt; 10, dHR &lt; 18) shows a "next stage" button; the user decides.
+    /// - Calm score with dHR 18-31 (close to the 32 BPM threshold) recommends repeating the stage.
     /// - Therapist Mode replaces both with a small manual stage / phobia menu.
     /// </summary>
     public class AdaptiveExposureController : MonoBehaviour
@@ -20,6 +21,8 @@ namespace PhobiaReliefTherapy.Therapy
 
         private const float CalmSecondsBeforeSuggestion = 20f;
         private const float PanicReturnDelaySeconds = 2.5f;
+        private const float HideAfterUncomfortableSeconds = 5f;
+        private float notComfortableSeconds;
 
         private TextMeshProUGUI recText;
         private CanvasGroup recGroup;
@@ -27,6 +30,7 @@ namespace PhobiaReliefTherapy.Therapy
         private TextMeshProUGUI nextStageLabel;
         private GameObject therapistPanel;
         private float calmSeconds;
+        private bool inRepeatZone;
         private bool returningToBaseline;
         private Coroutine fadeRoutine;
 
@@ -68,6 +72,8 @@ namespace PhobiaReliefTherapy.Therapy
         {
             returningToBaseline = false;
             calmSeconds = 0f;
+            notComfortableSeconds = 0f;
+            inRepeatZone = false;
             BuildHud();
         }
 
@@ -158,6 +164,7 @@ namespace PhobiaReliefTherapy.Therapy
             HideNextStageSuggestion();
             calmSeconds = 0f;
             TherapySessionHelper.SetLiveStage(next);
+            SessionTiming.RequestTimerRestart();
             SessionMetrics.LastAiRecommendation = $"User advanced to Stage {next}";
             ShowMessage($"Stage {next} started.");
         }
@@ -229,17 +236,38 @@ namespace PhobiaReliefTherapy.Therapy
 
             UserData.AiStageRecommendation = evaluation.AiRecommendation;
 
-            if (evaluation.PanicScore < 10f)
+            if (PanicDetectionService.IsComfortable(evaluation))
             {
+                inRepeatZone = false;
+                notComfortableSeconds = 0f;
                 calmSeconds += 1f;
                 if (calmSeconds >= CalmSecondsBeforeSuggestion && UserData.CurrentStage < 3)
                     ShowNextStageSuggestion();
                 return;
             }
 
-            // Stress rising: the suggestion no longer applies.
-            calmSeconds = 0f;
-            HideNextStageSuggestion();
+            // Not comfortable. If the button is already showing, keep it through a brief dip
+            // (one noisy sensor second) and only withdraw it after sustained discomfort.
+            notComfortableSeconds += 1f;
+            bool buttonShowing = nextStageButton != null && nextStageButton.gameObject.activeSelf;
+            if (!buttonShowing || notComfortableSeconds >= HideAfterUncomfortableSeconds)
+            {
+                calmSeconds = 0f;
+                HideNextStageSuggestion();
+            }
+
+            if (PanicDetectionService.IsNearThreshold(evaluation))
+            {
+                // Calm score but HR close to the safety threshold: recommend repeating this stage.
+                UserData.AiStageRecommendation = "Repeat Level";
+                SessionMetrics.LastAiRecommendation = $"Repeat Stage {UserData.CurrentStage}";
+                if (!inRepeatZone)
+                    ShowMessage($"Heart rate is close to your limit - stay on Stage {UserData.CurrentStage} and repeat it.");
+                inRepeatZone = true;
+                return;
+            }
+
+            inRepeatZone = false;
         }
 
         /// <summary>Called by ExposureSessionMonitor once panic is confirmed (AI mode only).</summary>
@@ -250,16 +278,27 @@ namespace PhobiaReliefTherapy.Therapy
 
             returningToBaseline = true;
             HideNextStageSuggestion();
-            SessionMetrics.LastAiRecommendation = "Panic detected - return to baseline";
-            ShowMessage("Stress is high. Taking you back to baseline to recalibrate.", false);
-            StartCoroutine(ReturnAfterDelay());
+
+            // Severe panic keeps the existing "Stop" recommendation in the saved session.
+            bool severe = evaluation.Classification == "Severe Panic";
+            if (severe)
+            {
+                SessionMetrics.LastAiRecommendation = "Stop / Safe Room - severe panic, returned to baseline";
+                ShowMessage("Stress is very high. Taking you back to baseline - we recommend stopping for today.", false);
+            }
+            else
+            {
+                SessionMetrics.LastAiRecommendation = "Panic detected - return to baseline";
+                ShowMessage("Stress is high. Taking you back to baseline to recalibrate.", false);
+            }
+            StartCoroutine(ReturnAfterDelay(severe));
         }
 
-        private System.Collections.IEnumerator ReturnAfterDelay()
+        private System.Collections.IEnumerator ReturnAfterDelay(bool stopRecommended)
         {
             yield return new WaitForSeconds(PanicReturnDelaySeconds);
             EndSessionOverlay();
-            TherapySessionHelper.ReturnToBaselineAfterPanic();
+            TherapySessionHelper.ReturnToBaselineAfterPanic(stopRecommended);
         }
 
         // ---------- helpers ----------

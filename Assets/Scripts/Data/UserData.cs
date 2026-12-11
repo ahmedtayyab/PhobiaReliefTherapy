@@ -33,6 +33,9 @@ namespace PhobiaReliefTherapy.Data
         /// <summary>Set when panic ended an exposure so the baseline screen can explain why the user is back.</summary>
         public static bool ReturnedToBaselineAfterPanic { get; set; } = false;
 
+        /// <summary>Set when the panic that ended the exposure was Severe, so the baseline screen recommends stopping.</summary>
+        public static bool StopRecommendedAfterPanic { get; set; } = false;
+
         /// <summary>Therapist Mode: reopen the stage picker for SelectedPhobia when the selection scene loads.</summary>
         public static bool ReopenStagePicker { get; set; } = false;
         public static bool SessionWasAborted { get; set; } = false;

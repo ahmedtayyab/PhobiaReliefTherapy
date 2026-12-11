@@ -505,6 +505,7 @@ namespace PhobiaReliefTherapy.Therapy
             ApplyStageTexture(stage);
             TherapySessionHelper.ApplyDifficultyToSkyboxMaterial(RenderSettings.skybox);
 
+            SessionTiming.RestartRequested = false;
             float remaining = SessionTiming.ExposureSeconds;
             Debug.Log($"Starting AI-assigned exposure stage {stage}.");
 
@@ -515,6 +516,8 @@ namespace PhobiaReliefTherapy.Therapy
 
                 if (SessionTiming.ConsumeSkip())
                     remaining = 0f;
+                else if (SessionTiming.ConsumeRestart())
+                    remaining = SessionTiming.ExposureSeconds;
 
                 stage = UserData.CurrentStage;
                 if (timerText != null)

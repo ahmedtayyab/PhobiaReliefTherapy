@@ -21,7 +21,8 @@ namespace PhobiaReliefTherapy.Therapy
 
         public static string RecommendedStart(string phobia)
         {
-            return "AI selects Beginner, Intermediate, or Advanced from baseline heart rate and head movement. You do not pick the stage.";
+            return "Every self-guided session starts at Stage 1 (Beginner) after a baseline heart rate and head movement check. " +
+                   "If you stay calm, you will be offered the next stage; you never skip a stage and are never moved up automatically.";
         }
 
         public static string PreSessionInstructions()

@@ -132,16 +132,21 @@ namespace PhobiaReliefTherapy.UI
                 canvas.renderMode = RenderMode.WorldSpace;
                 canvas.worldCamera = cam;
                 var rect = canvas.GetComponent<RectTransform>();
-                rect.sizeDelta = new Vector2(400f, 560f);
+                rect.sizeDelta = new Vector2(400f, 600f);
                 canvas.transform.localScale = Vector3.one * HudScale;
                 if (graphsRoot != null)
-                    ClinicalUIFactory.Stretch(graphsRoot, 8f, 48f);
-                if (toggleButton != null)
-                    ClinicalUIFactory.Anchor(toggleButton.GetComponent<RectTransform>(),
-                        new Vector2(0.08f, 0.015f), new Vector2(0.92f, 0.015f),
-                        new Vector2(0f, 36f), Vector2.zero);
+                {
+                    // Leave a strip at the bottom for the toggle button so it sits fully inside the HUD.
+                    graphsRoot.anchorMin = Vector2.zero;
+                    graphsRoot.anchorMax = Vector2.one;
+                    graphsRoot.offsetMin = new Vector2(8f, 72f);
+                    graphsRoot.offsetMax = new Vector2(-8f, -72f);
+                }
+                LayoutVrToggleButton();
                 if (hintLabel != null)
                     hintLabel.gameObject.SetActive(false);
+                // World-space canvases need the XR raycaster or the laser cannot press the button.
+                PhobiaReliefTherapy.VR.VrWorldMenu.EnsureVrRaycaster(canvas);
                 var hudDrag = canvas.GetComponent<PhobiaReliefTherapy.VR.VRMenuDragger>();
                 if (hudDrag != null)
                     hudDrag.RefreshCollider();
@@ -159,6 +164,21 @@ namespace PhobiaReliefTherapy.UI
 
             parked = true;
             followHead = false;
+        }
+
+        private void LayoutVrToggleButton()
+        {
+            if (toggleButton == null)
+                return;
+
+            var rect = toggleButton.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.08f, 0f);
+            rect.anchorMax = new Vector2(0.92f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.sizeDelta = new Vector2(0f, 52f);
+            rect.anchoredPosition = new Vector2(0f, 10f);
+            toggleButton.transform.SetAsLastSibling();
+            toggleButton.gameObject.SetActive(true);
         }
 
         private void HandleToggleInput()
@@ -198,9 +218,7 @@ namespace PhobiaReliefTherapy.UI
             float combined = movement;
 
             float deltaHr = heartRate - Mathf.Max(1, UserData.BaselineHeartRate);
-            bool stressed = deltaHr > 10f ||
-                            (SessionMetrics.BaselineHeadMovementScore > 0.01f &&
-                             combined > SessionMetrics.BaselineHeadMovementScore * 1.5f);
+            bool stressed = PanicDetectionService.IsStressSample(deltaHr, combined);
             consecutiveStressSeconds = stressed ? consecutiveStressSeconds + SampleInterval : 0f;
 
             var evaluation = PanicDetectionService.Evaluate(heartRate, combined, consecutiveStressSeconds);

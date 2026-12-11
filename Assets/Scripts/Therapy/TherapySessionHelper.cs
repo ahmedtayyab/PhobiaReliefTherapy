@@ -59,7 +59,7 @@ namespace PhobiaReliefTherapy.Therapy
         /// Panic during exposure: save the session as aborted and send the user back to the
         /// baseline screen to recalibrate. Replaces the old "AI lowers the stage" behaviour.
         /// </summary>
-        public static void ReturnToBaselineAfterPanic()
+        public static void ReturnToBaselineAfterPanic(bool stopRecommended = false)
         {
             ExposureSessionMonitor.EnsureInstanceExists();
             if (ExposureSessionMonitor.Instance != null)
@@ -71,6 +71,7 @@ namespace PhobiaReliefTherapy.Therapy
             // Fresh state for the next attempt; the aborted session is already saved above.
             UserData.ResetSessionState();
             UserData.ReturnedToBaselineAfterPanic = true;
+            UserData.StopRecommendedAfterPanic = stopRecommended;
             SceneLoader.Instance.LoadScene("BaselineScene");
         }
 
